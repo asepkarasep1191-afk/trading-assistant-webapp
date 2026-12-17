@@ -1,5 +1,6 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { checkBackendHealth, type BackendHealth } from "./lib/api";
 
 const navigation = [
   { name: "Dashboard", icon: "⌂" },
@@ -26,21 +27,63 @@ const pageDescriptions: Record<string, string> = {
 };
 
 function DashboardHome() {
+  const [backendStatus, setBackendStatus] = useState<
+    "checking" | "online" | "offline"
+  >("checking");
+
+  const [backendInfo, setBackendInfo] = useState<BackendHealth | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    checkBackendHealth()
+      .then((data) => {
+        if (!active) return;
+
+        setBackendInfo(data);
+        setBackendStatus("online");
+      })
+      .catch(() => {
+        if (!active) return;
+
+        setBackendInfo(null);
+        setBackendStatus("offline");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <>
       <section className="instrument-bar">
         <div>
           <span className="eyebrow">SELECTED INSTRUMENT</span>
-          <h2>XAUUSD <small>Gold / US Dollar</small></h2>
+          <h2>
+            XAUUSD <small>Gold / US Dollar</small>
+          </h2>
         </div>
         <div className="timeframe">H4 · H1 · M15 · M5</div>
       </section>
 
       <section className="status-grid">
         <article className="metric-card">
-          <span>ENGINE STATUS</span>
-          <strong className="status-pending">NOT CONNECTED</strong>
-          <small>Analysis engine initialization pending</small>
+          <span>BACKEND API STATUS</span>
+          <strong>
+            {backendStatus === "checking"
+              ? "CHECKING"
+              : backendStatus === "online"
+                ? "ONLINE"
+                : "OFFLINE"}
+          </strong>
+          <small>
+            {backendStatus === "online" && backendInfo
+              ? `${backendInfo.service} · v${backendInfo.version}`
+              : backendStatus === "checking"
+                ? "Checking Railway connection..."
+                : "Railway backend unavailable"}
+          </small>
         </article>
 
         <article className="metric-card">
@@ -66,7 +109,9 @@ function DashboardHome() {
         <div>
           <span className="eyebrow">CENTRAL ANALYSIS DECISION</span>
           <h2>WAIT</h2>
-          <p>Analysis is not available until the data connection is active.</p>
+          <p>
+            Analysis is not available until the data connection is active.
+          </p>
         </div>
         <span className="panel-tag">AWAITING DATA</span>
       </section>
@@ -103,16 +148,20 @@ function DashboardHome() {
             </div>
           </div>
 
-          {["H4 Direction", "H1 Context", "M15 Setup", "M5 Entry", "News Risk"].map(
-            (item) => (
-              <div className="snapshot-row" key={item}>
-                <span>{item}</span>
-                <strong>
-                  {item === "News Risk" ? "Unavailable" : "Waiting"}
-                </strong>
-              </div>
-            )
-          )}
+          {[
+            "H4 Direction",
+            "H1 Context",
+            "M15 Setup",
+            "M5 Entry",
+            "News Risk",
+          ].map((item) => (
+            <div className="snapshot-row" key={item}>
+              <span>{item}</span>
+              <strong>
+                {item === "News Risk" ? "Unavailable" : "Waiting"}
+              </strong>
+            </div>
+          ))}
         </article>
       </section>
 
