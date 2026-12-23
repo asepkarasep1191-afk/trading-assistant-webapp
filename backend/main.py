@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.health import router as health_router
 from app.api.routes.instruments import router as instruments_router
+from app.api.routes.market_data import router as market_data_router
 
 app = FastAPI(
     title="Trading Assistant API",
@@ -20,6 +21,7 @@ app.add_middleware(
 
 app.include_router(health_router)
 app.include_router(instruments_router)
+app.include_router(market_data_router)
 
 
 @app.get("/")
