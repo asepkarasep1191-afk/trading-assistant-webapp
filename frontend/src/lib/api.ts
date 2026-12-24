@@ -1,5 +1,4 @@
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 export interface BackendHealth {
   status: string;
@@ -22,15 +21,39 @@ interface InstrumentsResponse {
   count: number;
 }
 
+export type Timeframe = "M5" | "M15" | "H1" | "H4";
+
+export const TIMEFRAMES: Timeframe[] = ["M5", "M15", "H1", "H4"];
+
+export interface Candle {
+  candle_time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  source?: string;
+  data_status?: string;
+}
+
+export interface MarketDataResponse {
+  symbol: string;
+  timeframe: Timeframe;
+  count: number;
+  status: "ready" | "empty";
+  latest_candle_time: string | null;
+  items: Candle[];
+}
+
 function getApiBaseUrl(): string {
-  if (!API_BASE_URL) {
+  // In development an empty base URL uses the Vite dev proxy (same origin).
+  if (!API_BASE_URL && !import.meta.env.DEV) {
     throw new Error("VITE_API_BASE_URL is not configured.");
   }
   return API_BASE_URL;
 }
 
-export async function checkBackendHealth(): Promise<BackendHealth> {
-  const response = await fetch(`${getApiBaseUrl()}/health`, {
+async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
@@ -40,7 +63,11 @@ export async function checkBackendHealth(): Promise<BackendHealth> {
     throw new Error(`Backend request failed: ${response.status}`);
   }
 
-  const data = (await response.json()) as BackendHealth;
+  return (await response.json()) as T;
+}
+
+export async function checkBackendHealth(): Promise<BackendHealth> {
+  const data = await getJson<BackendHealth>("/health");
   if (data.status !== "healthy") {
     throw new Error("Backend health check failed.");
   }
@@ -48,19 +75,26 @@ export async function checkBackendHealth(): Promise<BackendHealth> {
 }
 
 export async function getInstruments(): Promise<Instrument[]> {
-  const response = await fetch(`${getApiBaseUrl()}/api/v1/instruments`, {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Instrument request failed: ${response.status}`);
-  }
-
-  const data = (await response.json()) as InstrumentsResponse;
+  const data = await getJson<InstrumentsResponse>("/api/v1/instruments");
   if (!Array.isArray(data.items)) {
     throw new Error("Invalid instrument response from backend.");
   }
   return data.items;
+}
+
+export async function getMarketData(
+  symbol: string,
+  timeframe: Timeframe,
+  limit = 200,
+): Promise<MarketDataResponse> {
+  const query = new URLSearchParams({
+    symbol,
+    timeframe,
+    limit: String(limit),
+  });
+  const data = await getJson<MarketDataResponse>(`/api/v1/market-data?${query.toString()}`);
+  if (!Array.isArray(data.items)) {
+    throw new Error("Invalid market data response from backend.");
+  }
+  return data;
 }
