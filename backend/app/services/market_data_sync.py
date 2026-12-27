@@ -75,7 +75,7 @@ def sync_symbol_timeframe(
             "timeframe": timeframe,
             **candle,
             "source": "twelvedata",
-            "data_status": "validated",
+            "data_status": "VALIDATED",
         }
         for candle in candles
         if candle["candle_time"] not in existing
