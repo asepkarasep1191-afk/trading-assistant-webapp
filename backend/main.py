@@ -11,10 +11,17 @@ from app.api.routes.instruments import router as instruments_router
 from app.api.routes.market_data import router as market_data_router
 from app.services.scheduler import market_data_sync_loop
 
+
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
+
+# Prevent HTTP request URLs and API credentials
+# from appearing in routine INFO logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 
@@ -27,7 +34,7 @@ async def lifespan(_app: FastAPI):
         sync_task.cancel()
         try:
             await sync_task
-        except (asyncio.CancelledError, Exception):  # noqa: BLE001
+        except (asyncio.CancelledError, Exception):
             pass
 
 
@@ -39,7 +46,11 @@ app = FastAPI(
 )
 
 _default_origins = os.getenv("CORS_ALLOW_ORIGINS", "*")
-allowed_origins = [origin.strip() for origin in _default_origins.split(",") if origin.strip()] or ["*"]
+allowed_origins = [
+    origin.strip()
+    for origin in _default_origins.split(",")
+    if origin.strip()
+] or ["*"]
 
 app.add_middleware(
     CORSMiddleware,
